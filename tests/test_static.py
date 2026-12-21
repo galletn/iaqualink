@@ -351,6 +351,22 @@ def test_no_hass_data_domain_access_in_production_code() -> None:
 _TYPE_IGNORE = re.compile(r"#\s*type:\s*ignore")
 
 
+def test_no_deprecated_connection_class() -> None:
+    """Issue #110: ``CONN_CLASS_CLOUD_POLL`` is removed in HA Core 2027.5.
+
+    2.5.1 set ``CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL`` on
+    the config flow, which logs a deprecation warning on every start and
+    will break setup once the constant is gone. 3.0.0 dropped it (the
+    manifest's ``iot_class`` replaces it); this keeps it from coming back.
+    """
+    hits = _scan(re.compile(r"\bCONN(ECTION)?_CLASS\b|\bCONN_CLASS_\w+"), _ALL_PYTHON_FILES)
+    assert not hits, (
+        "Deprecated config-flow connection class reintroduced; declare "
+        "``iot_class`` in manifest.json instead:\n"
+        + "\n".join(f"  {p.name}:{n}: {line}" for p, n, line in hits)
+    )
+
+
 def test_no_type_ignore_in_production_code() -> None:
     """P6 AC#3: zero ``# type: ignore`` comments remain in the package.
 

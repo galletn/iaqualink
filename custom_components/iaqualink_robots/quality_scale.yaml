@@ -61,7 +61,7 @@ rules:
     status: done
   docs-installation-instructions:
     status: done
-    comment: README covers HACS and manual installation.
+    comment: README covers Marketplace (formerly HACS) and manual installation.
   docs-removal-instructions:
     status: done
   entity-event-setup:

@@ -2,6 +2,63 @@
 
 All notable changes to the iAqualink Robots Home Assistant integration are documented here.
 
+## 3.1.0 — 2026-12-21
+
+### Added
+
+- **Remote control for CycloNext robots** (issues #105, #107, #108). CNX,
+  RE, EvoluX and Duo-X models now get the Remote Forward / Backward /
+  Rotate Left / Rotate Right / Stop buttons, and the matching
+  `iaqualink_robots.remote_*` services work on them instead of returning
+  "not supported". CycloNext steers differently from VR/VortraX: each press
+  is a single `mode=2` + `direction` command, and Remote Stop sends the
+  ordinary stop (`mode=0`), which also leaves remote-control mode. Because
+  that same command ends a cleaning cycle, Remote Stop does nothing while
+  the robot is running a cycle you haven't just steered; use the vacuum's
+  normal Stop for that. The
+  command format comes from a live-verified capture on an Alpha-series
+  CycloNext (flz/iaqualink-py#23). If a direction moves your robot the
+  wrong way, please report it on one of those issues.
+  The ±15-minute buttons are **not** added for CycloNext yet: the time
+  adjustment the integration sends is the VR format, which CycloNext
+  doesn't accept. Lift System is also still to come.
+
+### Security
+
+- **Debug logs no longer contain your iAqualink session token.** Every
+  command the integration sends carries a `clientToken` containing the
+  account's auth token, and the cloud echoes it back in its response. With
+  debug logging on, those responses were logged verbatim, so a debug log
+  attached to a GitHub issue could expose a working session token. Raw
+  cloud payloads are now redacted before they're logged. **If you have
+  posted a debug log publicly**, changing your iAqualink password ends the
+  old session.
+- The CI workflows now run with a read-only GitHub token.
+
+### Changed
+
+- **Installation instructions now point to the Home Assistant Marketplace**
+  (formerly HACS), including the new one-click "open in Marketplace" and
+  "custom repositories" buttons, replacing the old HACS ones.
+  Thanks @FejbyK (PR #109).
+
+- **Tests now run against current Home Assistant.** HA 2026.3 and later
+  require Python 3.14, but the test suite was still on Python 3.13, which
+  could only install HA 2026.2. That is older than this integration's own
+  minimum, so the automated checks never ran on a supported version. CI now
+  uses Python 3.14 and current HA.
+
+### Migration / manual cleanup notes
+
+- **Minimum Home Assistant is now `2026.11.0`** (was `2026.3.0`), the first
+  release with the built-in Marketplace that the installation instructions
+  now use. On older HA this version shows as unavailable: update Home
+  Assistant first, or stay on 3.0.0.
+- **Still on 2.x and seeing a `CONN_CLASS_CLOUD_POLL` deprecation warning?**
+  (issue #110) That constant was removed from this integration in 3.0.0;
+  upgrading clears the warning. 2.x will stop loading in Home Assistant
+  2027.5, when HA removes the constant.
+
 ## 3.0.0 — 2026-08-12
 
 **First stable release of the 3.x line.** If you are coming from `2.5.1`,

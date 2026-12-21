@@ -8,10 +8,12 @@ name = "iaqualink-robots"
 # install. The two spellings can differ for pre-releases (HACS/HA read
 # SemVer from the manifest, Python packaging reads PEP 440 here, and PEP 440
 # has no hyphen form); for a final release they are identical.
-version = "3.0.0"
+version = "3.1.0"
 description = "Home Assistant custom integration for iAqualink pool robots."
 readme = "README.md"
-requires-python = ">=3.13"
+# Home Assistant 2026.3+ requires Python 3.14.2+, so 3.13 could only ever
+# resolve HA 2026.2.x -- below this integration's own minimum.
+requires-python = ">=3.14"
 license = "MIT"
 authors = [{name = "galletn"}]
 
@@ -49,7 +51,7 @@ dev = [
 # ---------------------------------------------------------------------------
 [tool.ruff]
 line-length = 200
-target-version = "py313"
+target-version = "py314"
 exclude = ["samples", "tools"]
 
 [tool.ruff.lint]

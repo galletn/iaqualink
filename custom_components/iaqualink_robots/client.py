@@ -2127,7 +2127,7 @@ class AqualinkClient:
                 try:
                     response = await asyncio.wait_for(self._ws_connection.receive(), timeout=10)
                     if response.type == aiohttp.WSMsgType.TEXT:
-                        response_data = response.json()
+                        response_data: dict[str, Any] = response.json()
                         _LOGGER.debug("Command response received: %s", _Redacted(response_data))
                         return response_data  # Success - return immediately
                     elif response.type == aiohttp.WSMsgType.CLOSED:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
-import voluptuous as vol
+import probatio as vol  # what config_flow.py uses (HA 2026.9+)
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.core import HomeAssistant
 

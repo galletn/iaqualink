@@ -52,8 +52,10 @@ All notable changes to the iAqualink Robots Home Assistant integration are docum
 
 - **Minimum Home Assistant is now `2026.11.0`** (was `2026.3.0`), the first
   release with the built-in Marketplace that the installation instructions
-  now use. On older HA this version shows as unavailable: update Home
-  Assistant first, or stay on 3.0.0.
+  now use. The setup and repair forms also moved from `voluptuous` to
+  `probatio`, the schema library Home Assistant switched to in 2026.9. On
+  older HA this version shows as unavailable: update Home Assistant first,
+  or stay on 3.0.0.
 - **Still on 2.x and seeing a `CONN_CLASS_CLOUD_POLL` deprecation warning?**
   (issue #110) That constant was removed from this integration in 3.0.0;
   upgrading clears the warning. 2.x will stop loading in Home Assistant

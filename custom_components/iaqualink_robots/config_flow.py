@@ -6,7 +6,9 @@ from typing import Any
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.core import callback
-import voluptuous as vol
+# HA 2026.9 replaced voluptuous with probatio (a drop-in: same vol.* names)
+# and 2026.10 types flow schemas as probatio.Schema. Our minimum is 2026.11.
+import probatio as vol
 
 from .const import (
     API_KEY,

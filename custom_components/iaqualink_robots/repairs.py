@@ -31,11 +31,12 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
+# HA 2026.9 replaced voluptuous with probatio (a drop-in: same vol.* names)
+# and 2026.10 types flow schemas as probatio.Schema. Our minimum is 2026.11.
+import probatio as vol
 
-from homeassistant.components.repairs import RepairsFlow
+from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
@@ -94,7 +95,7 @@ class LegacyServiceBehaviorChangeFixFlow(RepairsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         # Forward ``user_input`` so HA-runner paths that pass it through
         # ``async_step_init`` (e.g. a future progress + auto-confirm UX)
         # don't get re-shown the form.
@@ -102,7 +103,7 @@ class LegacyServiceBehaviorChangeFixFlow(RepairsFlow):
 
     async def async_step_confirm(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> RepairsFlowResult:
         if user_input is not None:
             await async_mark_legacy_service_dismissed(self.hass)
             return self.async_create_entry(title="", data={})

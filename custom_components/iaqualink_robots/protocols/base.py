@@ -75,6 +75,19 @@ class RobotProtocol(ABC):
         """Return the return-to-dock envelope, or ``None`` if unsupported."""
         return None
 
+    def remote_steering_payload(
+        self, client: AqualinkClient, command: str
+    ) -> dict[str, Any] | None:
+        """Return the single-frame remote-steering envelope, or ``None``.
+
+        ``command`` is one of ``forward`` / ``backward`` / ``rotate_left`` /
+        ``rotate_right``. ``None`` (the default) means the family has no
+        single-frame steering command: vr/vortrax steer through the client's
+        two-step enter-remote-mode + ``setRemoteSteeringControl`` path
+        instead, and the other families have no remote at all.
+        """
+        return None
+
     def clear_desired_payload(self, client: AqualinkClient) -> dict[str, Any] | None:
         """Return an envelope that clears the cloud's ``desired.state``.
 

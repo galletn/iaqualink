@@ -140,6 +140,48 @@ def test_return_to_base_payload_is_none() -> None:
     assert get_protocol("cyclonext").return_to_base_payload(client) is None
 
 
+@pytest.mark.parametrize(
+    "command,direction",
+    [("forward", 1), ("backward", 2), ("rotate_right", 3), ("rotate_left", 4)],
+)
+def test_remote_steering_payload_mode_2_plus_direction(
+    command: str, direction: int
+) -> None:
+    """Issues #105/#107/#108. Cyclonext steers with ONE ``setCleanerState``
+    frame carrying ``mode=2`` + ``direction`` under ``robot.1`` — not vr's
+    enter-remote-mode + ``setRemoteSteeringControl``/``rmt_ctrl`` pair.
+    Values live-verified on an Alpha-series unit (flz/iaqualink-py#23).
+    """
+    from custom_components.iaqualink_robots.protocols import get_protocol
+
+    client = _make_client()
+    envelope = get_protocol("cyclonext").remote_steering_payload(client, command)
+    assert envelope == _expected_envelope(
+        "setCleanerState", {"robot.1": {"mode": 2, "direction": direction}}
+    )
+
+
+@pytest.mark.parametrize("command", ["stop", "lift", "", "Forward"])
+def test_remote_steering_payload_rejects_unknown_command(command: str) -> None:
+    """Unknown commands return ``None`` so the client raises instead of
+    sending a frame the robot can't decode. ``stop`` is deliberately not a
+    steering direction: remote stop is the plain ``mode=0`` stop frame."""
+    from custom_components.iaqualink_robots.protocols import get_protocol
+
+    client = _make_client()
+    assert get_protocol("cyclonext").remote_steering_payload(client, command) is None
+
+
+@pytest.mark.parametrize("family", ["vr", "vortrax", "cyclobat", "i2d_robot"])
+def test_other_families_have_no_single_frame_steering(family: str) -> None:
+    """Only cyclonext uses the single-frame shape; vr/vortrax keep their
+    two-step path in the client, and the rest have no remote."""
+    from custom_components.iaqualink_robots.protocols import get_protocol
+
+    client = _make_client()
+    assert get_protocol(family).remote_steering_payload(client, "forward") is None
+
+
 def test_clear_desired_payload_is_none() -> None:
     from custom_components.iaqualink_robots.protocols import get_protocol
 

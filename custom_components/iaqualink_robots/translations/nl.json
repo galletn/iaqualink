@@ -250,23 +250,23 @@
   "services": {
     "remote_forward": {
       "name": "Afstandsbediening Vooruit",
-      "description": "Stuur vooruit commando naar de robot voor afstandsbediening (alleen VR en VortraX robots)"
+      "description": "Stuur vooruit commando naar de robot voor afstandsbediening (alleen VR, VortraX en CycloNext robots)"
     },
     "remote_backward": {
       "name": "Afstandsbediening Achteruit",
-      "description": "Stuur achteruit commando naar de robot voor afstandsbediening (alleen VR en VortraX robots)"
+      "description": "Stuur achteruit commando naar de robot voor afstandsbediening (alleen VR, VortraX en CycloNext robots)"
     },
     "remote_rotate_left": {
       "name": "Afstandsbediening Draai Links",
-      "description": "Stuur draai links commando naar de robot voor afstandsbediening (alleen VR en VortraX robots)"
+      "description": "Stuur draai links commando naar de robot voor afstandsbediening (alleen VR, VortraX en CycloNext robots)"
     },
     "remote_rotate_right": {
       "name": "Afstandsbediening Draai Rechts",
-      "description": "Stuur draai rechts commando naar de robot voor afstandsbediening (alleen VR en VortraX robots)"
+      "description": "Stuur draai rechts commando naar de robot voor afstandsbediening (alleen VR, VortraX en CycloNext robots)"
     },
     "remote_stop": {
       "name": "Afstandsbediening Stop",
-      "description": "Stuur stop commando naar de robot voor afstandsbediening (alleen VR en VortraX robots)"
+      "description": "Stuur stop commando naar de robot voor afstandsbediening (alleen VR, VortraX en CycloNext robots)"
     },
     "add_fifteen_minutes": {
       "name": "15 Minuten Toevoegen",
@@ -294,7 +294,7 @@
       "message": "{fan_speed} is not a cleaning mode this robot supports. Supported modes: {options}."
     },
     "command_not_supported": {
-      "message": "This robot ({device_type}) does not support the {command} command. Remote control and cleaning-time adjustment are only available on VR and VortraX models."
+      "message": "This robot ({device_type}) does not support the {command} command. Remote control is available on VR, VortraX and CycloNext models; cleaning-time adjustment on VR and VortraX models."
     }
   }
 }

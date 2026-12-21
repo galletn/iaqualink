@@ -250,23 +250,23 @@
   "services": {
     "remote_forward": {
       "name": "Fernbedienung Vorwärts",
-      "description": "Vorwärts-Befehl an den Roboter für Fernsteuerung senden (nur VR und VortraX Roboter)"
+      "description": "Vorwärts-Befehl an den Roboter für Fernsteuerung senden (nur VR, VortraX und CycloNext Roboter)"
     },
     "remote_backward": {
       "name": "Fernbedienung Rückwärts",
-      "description": "Rückwärts-Befehl an den Roboter für Fernsteuerung senden (nur VR und VortraX Roboter)"
+      "description": "Rückwärts-Befehl an den Roboter für Fernsteuerung senden (nur VR, VortraX und CycloNext Roboter)"
     },
     "remote_rotate_left": {
       "name": "Fernbedienung Links drehen",
-      "description": "Links-drehen-Befehl an den Roboter für Fernsteuerung senden (nur VR und VortraX Roboter)"
+      "description": "Links-drehen-Befehl an den Roboter für Fernsteuerung senden (nur VR, VortraX und CycloNext Roboter)"
     },
     "remote_rotate_right": {
       "name": "Fernbedienung Rechts drehen",
-      "description": "Rechts-drehen-Befehl an den Roboter für Fernsteuerung senden (nur VR und VortraX Roboter)"
+      "description": "Rechts-drehen-Befehl an den Roboter für Fernsteuerung senden (nur VR, VortraX und CycloNext Roboter)"
     },
     "remote_stop": {
       "name": "Fernbedienung Stop",
-      "description": "Stop-Befehl an den Roboter für Fernsteuerung senden (nur VR und VortraX Roboter)"
+      "description": "Stop-Befehl an den Roboter für Fernsteuerung senden (nur VR, VortraX und CycloNext Roboter)"
     },
     "add_fifteen_minutes": {
       "name": "15 Minuten hinzufügen",
@@ -294,7 +294,7 @@
       "message": "{fan_speed} is not a cleaning mode this robot supports. Supported modes: {options}."
     },
     "command_not_supported": {
-      "message": "This robot ({device_type}) does not support the {command} command. Remote control and cleaning-time adjustment are only available on VR and VortraX models."
+      "message": "This robot ({device_type}) does not support the {command} command. Remote control is available on VR, VortraX and CycloNext models; cleaning-time adjustment on VR and VortraX models."
     }
   }
 }

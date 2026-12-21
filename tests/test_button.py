@@ -191,6 +191,39 @@ async def test_button_icons_come_from_icons_json(
         assert icons["entity"]["button"][translation_key]["default"].startswith("mdi:")
 
 
+_STEERING = {"forward", "backward", "rotate_left", "rotate_right", "stop"}
+_TIMING = {"add_fifteen_minutes", "reduce_fifteen_minutes"}
+
+
+@pytest.mark.parametrize(
+    "device_type,expected",
+    [
+        ("vr", _STEERING | _TIMING),
+        ("vortrax", _STEERING | _TIMING),
+        # Issues #105/#107/#108: steering only — the stepper write is
+        # still the vr envelope, which cyclonext doesn't accept.
+        ("cyclonext", _STEERING),
+        ("cyclobat", set()),
+        ("i2d_robot", set()),
+    ],
+)
+async def test_setup_creates_buttons_per_family(
+    hass: HomeAssistant, mock_client_and_coordinator, device_type, expected,
+) -> None:
+    from custom_components.iaqualink_robots.button import async_setup_entry
+
+    coordinator, client = mock_client_and_coordinator
+    client.device_type = device_type
+    coordinator.client = client
+    entry = MagicMock()
+    entry.runtime_data.coordinator = coordinator
+    added: list = []
+
+    await async_setup_entry(hass, entry, lambda entities: added.extend(entities))
+
+    assert {b._command for b in added} == expected
+
+
 async def test_button_unique_id_stable_across_title_rename(
     hass: HomeAssistant, mock_client_and_coordinator,
 ) -> None:

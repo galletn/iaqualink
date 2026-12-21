@@ -651,22 +651,32 @@ class AqualinkDataUpdateCoordinator(DataUpdateCoordinator):
         """Return to base - centralized business logic."""
         await self.client.return_to_base()
 
-    #: Families whose cloud API exposes the remote-steering and cleaning-time
-    #: commands. The buttons are only created for these, but the seven
-    #: *services* are registered on the vacuum entity for every device type,
-    #: so the guard has to live here.
-    _REMOTE_COMMAND_DEVICE_TYPES = frozenset({"vr", "vortrax"})
+    #: Families whose cloud API exposes the remote-steering commands
+    #: (forward / backward / rotate / stop). cyclonext joined in issues
+    #: #105 / #107 / #108 — it steers with a ``mode=2`` + ``direction`` frame
+    #: instead of vr's ``rmt_ctrl``. The buttons are only created for these,
+    #: but the seven *services* are registered on the vacuum entity for every
+    #: device type, so the guard has to live here.
+    REMOTE_STEERING_DEVICE_TYPES = frozenset({"vr", "vortrax", "cyclonext"})
 
-    def _require_remote_command_support(self, command: str) -> None:
-        """Raise unless this robot's family supports the remote commands.
+    #: Families whose ±15-minute (``stepper``) write is implemented. Kept
+    #: separate from steering: the client's stepper envelope is the vr shape
+    #: (``setCleaningMode`` on ``robot``), which cyclonext would not accept
+    #: — it nests under ``robot.1``.
+    STEPPER_DEVICE_TYPES = frozenset({"vr", "vortrax"})
+
+    def _require_remote_command_support(
+        self, command: str, supported: frozenset[str] = REMOTE_STEERING_DEVICE_TYPES
+    ) -> None:
+        """Raise unless this robot's family supports ``command``.
 
         Previously an unsupported family made these methods ``return``
-        silently, so ``iaqualink_robots.remote_forward`` called on a cyclonext
+        silently, so ``iaqualink_robots.remote_forward`` called on a cyclobat
         reported success and did nothing at all — the same silent-no-op
         failure mode as issue #76, reached through the service API instead of
         the fan-speed list.
         """
-        if self.client.device_type in self._REMOTE_COMMAND_DEVICE_TYPES:
+        if self.client.device_type in supported:
             return
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -741,7 +751,8 @@ class AqualinkDataUpdateCoordinator(DataUpdateCoordinator):
         entities already reflect it after the refresh below.
         """
         self._require_remote_command_support(
-            "add_fifteen_minutes" if delta_minutes > 0 else "reduce_fifteen_minutes"
+            "add_fifteen_minutes" if delta_minutes > 0 else "reduce_fifteen_minutes",
+            self.STEPPER_DEVICE_TYPES,
         )
 
         current_time = time.time()

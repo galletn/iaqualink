@@ -80,6 +80,23 @@ _CYCLONEXT_CYCLE_TO_DURATION_KEY: dict[int, str] = {
 #: idle (the family has no return-to-base, hence no ``returning``).
 _CYCLONEXT_MODE_CLEANING = 1
 
+#: ``robot.1.mode`` value for the app's Remote (joystick) screen.
+_CYCLONEXT_MODE_REMOTE = 2
+
+#: Remote-steering command → ``robot.1.direction`` value. Each frame
+#: carries ``mode=2`` + ``direction``; there is no separate
+#: enter-remote-mode step and no ``setRemoteSteeringControl``/``rmt_ctrl``
+#: as on vr/vortrax. Leaving remote mode is the ordinary ``mode=0`` stop
+#: frame. Live-verified on an Alpha-series cyclonext by the
+#: reverse-engineering in flz/iaqualink-py#23 (2026-04-27). Note
+#: right=3 / left=4, the same order as vr's ``rmt_ctrl``.
+_CYCLONEXT_REMOTE_DIRECTION: dict[str, int] = {
+    "forward": 1,
+    "backward": 2,
+    "rotate_right": 3,
+    "rotate_left": 4,
+}
+
 #: Raw ``mode`` values already warned about, so a robot stuck on an
 #: uninterpretable value doesn't emit a WARNING on every poll (the
 #: coordinator polls roughly every 10s). Mirrors the rate-limiting in
@@ -158,6 +175,24 @@ class CycloNextProtocol(RobotProtocol):
         return client._build_state_request(
             "setCleanerState",
             {"mode": 2},
+            namespace="cyclonext",
+            robot_key="robot.1",
+        )
+
+    def remote_steering_payload(
+        self, client: AqualinkClient, command: str
+    ) -> dict[str, Any] | None:
+        """One ``setCleanerState`` frame: ``mode=2`` + ``direction``.
+
+        Issues #105 / #107 / #108. ``None`` for an unknown command so the
+        client raises rather than sending a frame the robot can't decode.
+        """
+        direction = _CYCLONEXT_REMOTE_DIRECTION.get(command)
+        if direction is None:
+            return None
+        return client._build_state_request(
+            "setCleanerState",
+            {"mode": _CYCLONEXT_MODE_REMOTE, "direction": direction},
             namespace="cyclonext",
             robot_key="robot.1",
         )

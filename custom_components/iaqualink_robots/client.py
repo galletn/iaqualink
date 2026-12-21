@@ -48,6 +48,7 @@ from .const import (
 )
 from .parsing import format_time_human
 from .protocols import I2DProtocol, RobotProtocol, get_protocol
+from .redaction import Redacted as _Redacted
 from .ws_envelope import (
     WSStateEnvelope,
     parse_ws_message,
@@ -260,6 +261,8 @@ class AqualinkClient:
         # both-``None``.
         self._pending_stop_reset_at: datetime.datetime | None = None
         self._remote_control_active: bool = False
+        # time.monotonic() of the last cyclonext steering frame; see remote_stop.
+        self._last_remote_move: float = 0.0
         self._activity: VacuumActivity = VacuumActivity.IDLE
         # Set by ``set_hass`` once the coordinator wires the integration in.
         self._hass: HomeAssistant | None = None
@@ -798,7 +801,7 @@ class AqualinkClient:
 
             for device in devices:
                 device_type = device.get("device_type")
-                _LOGGER.debug("Devices found : %s", device)
+                _LOGGER.debug("Devices found : %s", _Redacted(device))
                 if device_type in supported_device_types:
                     serial = device["serial_number"]
                     compatible_devices.append(device)
@@ -1735,7 +1738,7 @@ class AqualinkClient:
             result["status"] = self._stabilize_status(
                 self._get_resilient_status(fallback_state)
             )
-            _LOGGER.debug("No data received from websocket: %s", data)
+            _LOGGER.debug("No data received from websocket: %s", _Redacted(data))
 
     async def _update_other_robots(self) -> dict[str, Any]:
         """Update status for non-i2d robot types (the shadow-stream families)."""
@@ -1775,7 +1778,7 @@ class AqualinkClient:
             # gated on the hardcoded-False debug_mode (so always ""), was
             # never read by any entity, and duplicated what
             # `tools/capture_payload.py` does properly.
-            _LOGGER.debug("Websocket status read failed; retrying. Payload: %s", data)
+            _LOGGER.debug("Websocket status read failed; retrying. Payload: %s", _Redacted(data))
 
             try:
                 data = await self._ws_subscribe()
@@ -2028,7 +2031,7 @@ class AqualinkClient:
                         continue  # Try again
                     return None
                 elif message.type == aiohttp.WSMsgType.ERROR:
-                    _LOGGER.debug("Websocket error during device status request: %s", message.data)
+                    _LOGGER.debug("Websocket error during device status request: %s", _Redacted(message.data))
                     await self._close_websocket()  # Clean up error connection
                     if attempt < max_retries - 1:
                         continue  # Try again
@@ -2125,7 +2128,7 @@ class AqualinkClient:
                     response = await asyncio.wait_for(self._ws_connection.receive(), timeout=10)
                     if response.type == aiohttp.WSMsgType.TEXT:
                         response_data = response.json()
-                        _LOGGER.debug("Command response received: %s", response_data)
+                        _LOGGER.debug("Command response received: %s", _Redacted(response_data))
                         return response_data  # Success - return immediately
                     elif response.type == aiohttp.WSMsgType.CLOSED:
                         _LOGGER.debug("Websocket closed during command, will retry")
@@ -2496,7 +2499,7 @@ class AqualinkClient:
 
         # For i2d robots, extract success/failure from response
         if response and response.get("command", {}).get("response"):
-            _LOGGER.debug("i2d fan speed command response: %s", response)
+            _LOGGER.debug("i2d fan speed command response: %s", _Redacted(response))
             return {"success": True, "fan_speed": fan_speed, "response": response}
 
         return {"success": False, "fan_speed": fan_speed}
@@ -2534,7 +2537,7 @@ class AqualinkClient:
             # Extract relevant information from the websocket response
             result = {"success": True, "fan_speed": fan_speed}
             if response_data:
-                _LOGGER.debug("Fan speed command response: %s", response_data)
+                _LOGGER.debug("Fan speed command response: %s", _Redacted(response_data))
                 result["response"] = response_data
 
                 # Try to extract the actual fan speed from the response
@@ -2625,71 +2628,106 @@ class AqualinkClient:
         _LOGGER.debug("Sending %s command (rmt_ctrl: %s)", command_name, rmt_ctrl_value)
         await asyncio.wait_for(self.set_cleaner_state(request), timeout=15)  # Shorter timeout, no artificial delays
 
-    async def remote_forward(self) -> None:
-        """Send forward command to the robot for VR and VortraX robots."""
-        if self._device_type not in ["vr", "vortrax"]:
-            _LOGGER.warning("Remote forward not supported for device type: %s", self._device_type)
+    #: How long after a cyclonext steering frame Remote Stop is always sent,
+    #: even if the last poll still reported the cycle as running.
+    _REMOTE_STOP_GRACE_SECONDS = 30.0
+
+    #: vr/vortrax ``rmt_ctrl`` value per steering command.
+    _RMT_CTRL_CODES: dict[str, int] = {
+        "forward": 1, "backward": 2, "rotate_right": 3, "rotate_left": 4,
+    }
+
+    async def _remote_move(self, command: str) -> None:
+        """Send one remote-steering command (forward/backward/rotate_*).
+
+        Two cloud shapes:
+
+        * vr / vortrax — enter remote mode once (``state=2``), then
+          ``setRemoteSteeringControl`` with ``rmt_ctrl``.
+        * cyclonext — a single ``setCleanerState`` frame carrying
+          ``mode=2`` + ``direction`` (issues #105/#107/#108), built by the
+          protocol's ``remote_steering_payload``.
+
+        Any other family raises: the coordinator already rejects them with
+        ``command_not_supported``, so reaching here is a programming error
+        and must not report success for a command that was never sent.
+        """
+        if self._device_type in ("vr", "vortrax"):
+            if not self._remote_control_active:
+                await self._enter_remote_control_mode()
+                self._remote_control_active = True
+            await self._send_remote_command(self._RMT_CTRL_CODES[command], command)
             return
 
-        # Enter remote control mode if not already active
-        if not self._remote_control_active:
-            await self._enter_remote_control_mode()
-            self._remote_control_active = True
+        protocol = get_protocol(self._device_type)
+        request = (
+            protocol.remote_steering_payload(self, command) if protocol else None
+        )
+        if request is None:
+            raise ValueError(
+                f"Remote {command} not supported for device type {self._device_type}"
+            )
+        _LOGGER.debug("Sending remote %s for %s", command, self._device_type)
+        await asyncio.wait_for(self.set_cleaner_state(request), timeout=15)
+        self._remote_control_active = True
+        self._last_remote_move = time.monotonic()
 
-        await self._send_remote_command(1, "forward")
+    async def remote_forward(self) -> None:
+        """Drive the robot forward (vr / vortrax / cyclonext)."""
+        await self._remote_move("forward")
 
     async def remote_backward(self) -> None:
-        """Send backward command to the robot for VR and VortraX robots."""
-        if self._device_type not in ["vr", "vortrax"]:
-            _LOGGER.warning("Remote backward not supported for device type: %s", self._device_type)
-            return
-
-        # Enter remote control mode if not already active
-        if not self._remote_control_active:
-            await self._enter_remote_control_mode()
-            self._remote_control_active = True
-
-        await self._send_remote_command(2, "backward")
+        """Drive the robot backward (vr / vortrax / cyclonext)."""
+        await self._remote_move("backward")
 
     async def remote_rotate_left(self) -> None:
-        """Send rotate left command to the robot for VR and VortraX robots."""
-        if self._device_type not in ["vr", "vortrax"]:
-            _LOGGER.warning("Remote rotate left not supported for device type: %s", self._device_type)
-            return
-
-        # Enter remote control mode if not already active
-        if not self._remote_control_active:
-            await self._enter_remote_control_mode()
-            self._remote_control_active = True
-
-        await self._send_remote_command(4, "rotate left")
+        """Rotate the robot left (vr / vortrax / cyclonext)."""
+        await self._remote_move("rotate_left")
 
     async def remote_rotate_right(self) -> None:
-        """Send rotate right command to the robot for VR and VortraX robots."""
-        if self._device_type not in ["vr", "vortrax"]:
-            _LOGGER.warning("Remote rotate right not supported for device type: %s", self._device_type)
-            return
-
-        # Enter remote control mode if not already active
-        if not self._remote_control_active:
-            await self._enter_remote_control_mode()
-            self._remote_control_active = True
-
-        await self._send_remote_command(3, "rotate right")
+        """Rotate the robot right (vr / vortrax / cyclonext)."""
+        await self._remote_move("rotate_right")
 
     async def remote_stop(self) -> None:
-        """Send stop command for VR and VortraX robots and exit remote control mode."""
-        if self._device_type not in ["vr", "vortrax"]:
-            _LOGGER.warning("Remote stop not supported for device type: %s", self._device_type)
+        """Halt remote motion and leave remote-control mode.
+
+        vr / vortrax: ``rmt_ctrl=0``, then ``state=0`` if we entered remote
+        mode. cyclonext: the plain ``mode=0`` stop frame, which the vendor
+        app uses as the single exit from cycle, Remote and Lift alike.
+
+        Because that frame also ends a cleaning cycle, cyclonext only sends
+        it when the robot is plausibly under remote control: a steering frame
+        went out within ``_REMOTE_STOP_GRACE_SECONDS`` (the poll may not have
+        caught up yet), or the robot is not reporting a running cycle (e.g.
+        left in remote mode across an HA restart — mode 2 parses as idle).
+        An accidental Remote Stop, or an automation using it as a "make sure
+        it's not moving" step, must not cancel a scheduled clean.
+        """
+        if self._device_type in ("vr", "vortrax"):
+            await self._send_remote_command(0, "stop")
+            if self._remote_control_active:
+                await self._exit_remote_control_mode()
+                self._remote_control_active = False
             return
 
-        # Send stop command first
-        await self._send_remote_command(0, "stop")
-
-        # Exit remote control mode if currently active
-        if self._remote_control_active:
-            await self._exit_remote_control_mode()
+        if self._device_type != "cyclonext":
+            raise ValueError(
+                f"Remote stop not supported for device type {self._device_type}"
+            )
+        recently_steered = (
+            time.monotonic() - self._last_remote_move < self._REMOTE_STOP_GRACE_SECONDS
+        )
+        if self._activity == VacuumActivity.CLEANING and not recently_steered:
+            _LOGGER.debug(
+                "Remote stop ignored: cyclonext is running a cycle, not under "
+                "remote control (use Stop to end the cycle)"
+            )
             self._remote_control_active = False
+            return
+        _LOGGER.debug("Sending remote stop (mode=0) for cyclonext")
+        request = _require_protocol("cyclonext").stop_payload(self)
+        await asyncio.wait_for(self.set_cleaner_state(request), timeout=15)
+        self._remote_control_active = False
 
     async def _adjust_stepper(self, delta_minutes: int) -> dict[str, Any] | None:
         """Adjust the stepper by ``delta_minutes`` (R24).
@@ -2779,7 +2817,7 @@ class AqualinkClient:
                 "setCleaningMode", {"stepper": new_stepper}
             )
             result = await asyncio.wait_for(self.set_cleaner_state(request), timeout=15)
-            _LOGGER.debug("%s response: %s", action_label, result)
+            _LOGGER.debug("%s response: %s", action_label, _Redacted(result))
 
             clear_request = self._build_state_request(
                 "setCleaningMode", {"stepper": None}

@@ -531,13 +531,17 @@ async def test_stepper_failure_raises_home_assistant_error() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("device_type", ["cyclobat", "cyclonext", "i2d_robot"])
-async def test_unsupported_family_raises_instead_of_no_op(device_type: str) -> None:
+async def test_unsupported_family_stepper_raises_instead_of_no_op(
+    device_type: str,
+) -> None:
     """The seven remote-control services are registered on the vacuum entity
-    for EVERY device type (buttons are not — they're vr/vortrax only). So a
-    cyclonext owner calling `iaqualink_robots.remote_forward` used to get a
-    reported success and no movement at all: the same silent-no-op failure
-    mode as issue #76, reached through the service API instead of the
-    fan-speed list.
+    for EVERY device type, so a family without the stepper write calling
+    `iaqualink_robots.add_fifteen_minutes` used to get a reported success and
+    nothing at all: the same silent-no-op failure mode as issue #76, reached
+    through the service API instead of the fan-speed list.
+
+    cyclonext is still here: it gained remote steering (#105/#107/#108) but
+    the client's stepper envelope is the vr shape, which it doesn't accept.
     """
     from homeassistant.exceptions import ServiceValidationError
 
@@ -547,10 +551,36 @@ async def test_unsupported_family_raises_instead_of_no_op(device_type: str) -> N
     with pytest.raises(ServiceValidationError):
         await coord.async_add_fifteen_minutes()
 
+    coord.client.add_fifteen_minutes.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("device_type", ["cyclobat", "i2d_robot"])
+async def test_unsupported_family_remote_raises_instead_of_no_op(
+    device_type: str,
+) -> None:
+    """Same guard for steering, on the families with no remote at all."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    coord = _stepper_coordinator()
+    coord.client.device_type = device_type
+
     with pytest.raises(ServiceValidationError):
         await coord.async_remote_forward()
 
-    coord.client.add_fifteen_minutes.assert_not_awaited()
+    coord.client.remote_forward.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_cyclonext_remote_dispatches() -> None:
+    """Issues #105/#107/#108: cyclonext supports remote steering, so the
+    coordinator gate must let the service call through to the client."""
+    coord = _stepper_coordinator()
+    coord.client.device_type = "cyclonext"
+
+    await coord.async_remote_forward()
+
+    coord.client.remote_forward.assert_awaited_once()
 
 
 @pytest.mark.asyncio

@@ -250,23 +250,23 @@
   "services": {
     "remote_forward": {
       "name": "Remote Forward",
-      "description": "Send forward command to the robot for remote control (VR and VortraX robots only)"
+      "description": "Send forward command to the robot for remote control (VR, VortraX and CycloNext robots only)"
     },
     "remote_backward": {
       "name": "Remote Backward",
-      "description": "Send backward command to the robot for remote control (VR and VortraX robots only)"
+      "description": "Send backward command to the robot for remote control (VR, VortraX and CycloNext robots only)"
     },
     "remote_rotate_left": {
       "name": "Remote Rotate Left",
-      "description": "Send rotate left command to the robot for remote control (VR and VortraX robots only)"
+      "description": "Send rotate left command to the robot for remote control (VR, VortraX and CycloNext robots only)"
     },
     "remote_rotate_right": {
       "name": "Remote Rotate Right",
-      "description": "Send rotate right command to the robot for remote control (VR and VortraX robots only)"
+      "description": "Send rotate right command to the robot for remote control (VR, VortraX and CycloNext robots only)"
     },
     "remote_stop": {
       "name": "Remote Stop",
-      "description": "Send stop command to the robot for remote control (VR and VortraX robots only)"
+      "description": "Send stop command to the robot for remote control (VR, VortraX and CycloNext robots only)"
     },
     "add_fifteen_minutes": {
       "name": "Add 15 Minutes",
@@ -294,7 +294,7 @@
       "message": "{fan_speed} is not a cleaning mode this robot supports. Supported modes: {options}."
     },
     "command_not_supported": {
-      "message": "This robot ({device_type}) does not support the {command} command. Remote control and cleaning-time adjustment are only available on VR and VortraX models."
+      "message": "This robot ({device_type}) does not support the {command} command. Remote control is available on VR, VortraX and CycloNext models; cleaning-time adjustment on VR and VortraX models."
     }
   }
 }

@@ -35,21 +35,28 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
     client = coordinator.client
 
-    # Only create remote control buttons for VR and VortraX robots
-    if client.device_type in ["vr", "vortrax"]:
-        # Icons are no longer passed here: they live in icons.json keyed by
-        # translation_key, which is the HA convention (and the `icon-
-        # translations` quality-scale rule). A user overriding an icon in the
-        # UI now sticks, instead of being re-applied from code on restart.
-        buttons = [
+    # Icons are no longer passed here: they live in icons.json keyed by
+    # translation_key, which is the HA convention (and the `icon-
+    # translations` quality-scale rule). A user overriding an icon in the
+    # UI now sticks, instead of being re-applied from code on restart.
+    #
+    # The family sets live on the coordinator, which enforces the same
+    # gate for the service calls, so buttons and services cannot drift.
+    buttons: list[AqualinkRemoteButton] = []
+    if client.device_type in AqualinkDataUpdateCoordinator.REMOTE_STEERING_DEVICE_TYPES:
+        buttons += [
             AqualinkRemoteButton(coordinator, client, "forward", "remote_forward"),
             AqualinkRemoteButton(coordinator, client, "backward", "remote_backward"),
             AqualinkRemoteButton(coordinator, client, "rotate_left", "remote_rotate_left"),
             AqualinkRemoteButton(coordinator, client, "rotate_right", "remote_rotate_right"),
             AqualinkRemoteButton(coordinator, client, "stop", "remote_stop"),
+        ]
+    if client.device_type in AqualinkDataUpdateCoordinator.STEPPER_DEVICE_TYPES:
+        buttons += [
             AqualinkRemoteButton(coordinator, client, "add_fifteen_minutes", "add_fifteen_minutes"),
             AqualinkRemoteButton(coordinator, client, "reduce_fifteen_minutes", "reduce_fifteen_minutes"),
         ]
+    if buttons:
         async_add_entities(buttons)
 
 
